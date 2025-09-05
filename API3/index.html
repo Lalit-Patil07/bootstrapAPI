@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Google Books Search (Bootstrap)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background: #f7f7f8; }
+    .app { max-width: 1100px; margin: 40px auto; }
+    .card img { object-fit: cover; height: 220px; }
+    .empty { text-align: center; color: #6c757d; padding: 40px 0; }
+  </style>
+</head>
+<body>
+  <div class="app container">
+    <h2 class="mb-4 text-center">Google Books Search</h2>
+
+    <form id="search-form" class="row g-2 mb-4">
+      <div class="col-sm-9">
+        <input id="query" type="text" class="form-control" placeholder="Try: intitle:harry potter OR inauthor:tolkien OR isbn:9780140449181" required />
+      </div>
+      <div class="col-sm-3 d-grid">
+        <button class="btn btn-primary" type="submit">Search</button>
+      </div>
+    </form>
+
+    <div id="status" class="mb-3"></div>
+    <div id="results" class="row g-4"></div>
+  </div>
+
+  <script>
+    const form = document.getElementById('search-form');
+    const queryInput = document.getElementById('query');
+    const resultsDiv = document.getElementById('results');
+    const statusDiv = document.getElementById('status');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const q = queryInput.value.trim();
+      if (!q) return;
+
+      resultsDiv.innerHTML = '';
+      setStatus('Searching…', 'text-info');
+
+      try {
+        
+        const url = `https://www.googleapis.com/books/v1/volumes?printType=books&maxResults=12&q=${encodeURIComponent(q)}`;
+        const res = await fetch(url);
+
+        
+        if (!res.ok) {
+          let detail = '';
+          try {
+            const errData = await res.json();
+            detail = errData?.error?.message ? ` — ${errData.error.message}` : '';
+          } catch {}
+          throw new Error(`HTTP ${res.status}${detail}`);
+        }
+
+        const data = await res.json();
+        renderResults(Array.isArray(data.items) ? data.items : []);
+        setStatus('');
+      } catch (err) {
+        setStatus(`Error: ${err.message}`, 'text-danger');
+      }
+    });
+
+    function setStatus(msg, cls = '') {
+      statusDiv.className = cls || '';
+      statusDiv.textContent = msg;
+    }
+
+    function escapeHTML(s) {
+      return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function renderResults(items) {
+      if (!items.length) {
+        resultsDiv.innerHTML = `<div class="empty">No books found.</div>`;
+        return;
+      }
+
+      resultsDiv.innerHTML = items.map(item => {
+        const info = item.volumeInfo || {};
+        const thumb = info.imageLinks && (info.imageLinks.thumbnail || info.imageLinks.smallThumbnail);
+        const title = escapeHTML(info.title || 'Untitled');
+        const authors = Array.isArray(info.authors) ? info.authors.join(', ') : 'Unknown author';
+        const desc = info.description ? escapeHTML(info.description).slice(0, 150) + '…' : 'No description.';
+        const more = info.infoLink || item.selfLink || '#';
+
+        return `
+          <div class="col-sm-6 col-md-4">
+            <div class="card h-100 shadow-sm">
+              ${thumb ? `<img src="${thumb}" class="card-img-top" alt="Cover of ${title}">` : `<div class="card-img-top d-flex align-items-center justify-content-center bg-light" style="height:220px;">No Image</div>`}
+              <div class="card-body d-flex flex-column">
+                <h5 class="card-title">${title}</h5>
+                <p class="text-muted mb-2">${escapeHTML(authors)}</p>
+                <p class="card-text flex-grow-1">${desc}</p>
+                <a class="btn btn-outline-primary mt-auto" href="${more}" target="_blank" rel="noopener">More Info</a>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    queryInput.value = 'intitle:harry potter';
+    form.dispatchEvent(new Event('submit'));
+  </script>
+</body>
+</html>

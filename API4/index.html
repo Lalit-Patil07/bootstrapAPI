@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Currency Converter</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<div class="container mt-5" style="max-width: 600px;">
+  <div class="card shadow p-4">
+    <h3 class="text-center mb-4">💱 Currency Converter</h3>
+    
+    <div class="mb-3">
+      <label for="amount" class="form-label">Amount</label>
+      <input type="number" id="amount" class="form-control" value="1" min="0">
+    </div>
+
+    <div class="row g-3 mb-3">
+      <div class="col">
+        <label for="baseCurrency" class="form-label">From</label>
+        <select id="baseCurrency" class="form-select"></select>
+      </div>
+      <div class="col">
+        <label for="targetCurrency" class="form-label">To</label>
+        <select id="targetCurrency" class="form-select"></select>
+      </div>
+    </div>
+
+    <div class="text-center">
+      <button id="convertBtn" class="btn btn-primary">Convert</button>
+    </div>
+
+    <div id="result" class="mt-4 text-center fs-5"></div>
+  </div>
+</div>
+
+<script>
+  const baseSelect = document.getElementById('baseCurrency');
+  const targetSelect = document.getElementById('targetCurrency');
+  const resultDiv = document.getElementById('result');
+  const amountInput = document.getElementById('amount');
+  let currencyList = [];
+  
+  async function loadCurrencies() {
+    try {
+      const url = "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies.json";
+      const resp = await fetch(url);
+      const data = await resp.json();
+      currencyList = Object.keys(data).sort();
+
+      currencyList.forEach(curr => {
+        const option1 = new Option(curr.toUpperCase(), curr);
+        const option2 = new Option(curr.toUpperCase(), curr);
+        baseSelect.add(option1);
+        targetSelect.add(option2);
+      });
+
+      // default selections
+      baseSelect.value = "usd";
+      targetSelect.value = "inr";
+    } catch (err) {
+      console.error(err);
+      resultDiv.innerText = "⚠️ Failed to load currency list.";
+    }
+  }
+
+  document.getElementById('convertBtn').addEventListener('click', async () => {
+    const base = baseSelect.value;
+    const target = targetSelect.value;
+    const amount = parseFloat(amountInput.value) || 1;
+
+    resultDiv.innerText = "⏳ Converting...";
+
+    try {
+      const url = `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/${base}.json`;
+      const resp = await fetch(url);
+      const data = await resp.json();
+
+      const rate = data[base]?.[target];
+      if (!rate) {
+        resultDiv.innerHTML = `❌ Rate not found for ${base.toUpperCase()} → ${target.toUpperCase()}`;
+        return;
+      }
+
+      const converted = (amount * rate).toFixed(2);
+      resultDiv.innerHTML = `<strong>${amount} ${base.toUpperCase()} = ${converted} ${target.toUpperCase()}</strong>`;
+    } catch (err) {
+      console.error(err);
+      resultDiv.innerText = `⚠️ Error: ${err.message}`;
+    }
+  });
+
+  loadCurrencies();
+</script>
+
+</body>
+</html>
